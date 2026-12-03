@@ -8,7 +8,9 @@ import { NextResponse, NextRequest } from "next/server";
 
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
+import { auth } from "@clerk/nextjs";
 import prisma from "@/lib/prisma";
+import { isOwnedKey } from "@/lib/uploadKey";
 
 
 const client = new S3Client({
@@ -27,8 +29,14 @@ export async function POST(req: Request, res: Response) {
 
 
         const body = await req.json();
-        const { file_key, file_name, userid } = body;
-        console.log("creating new files in album" + file_key, file_name);
+        const { userId } = auth();
+        if (!userId) {
+            return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+        }
+        const { file_key, file_name } = body;
+        if (!isOwnedKey(userId, file_key) || typeof file_name !== "string") {
+            return NextResponse.json({ error: "invalid key" }, { status: 400 });
+        }
 
      
         let fileurl = "";
@@ -45,20 +53,20 @@ export async function POST(req: Request, res: Response) {
         };
 
         try {
-            const isFileExist = await prisma.album.findFirst({
-                where: {
-                    key: file.key,
-                },
-            })
-
-            if (isFileExist) return
+            const [inFiles, inAlbum] = await Promise.all([
+                prisma.file.findFirst({ where: { key: file.key } }),
+                prisma.album.findFirst({ where: { key: file.key } }),
+            ]);
+            if (inFiles || inAlbum) {
+                return NextResponse.json({ error: "key already registered" }, { status: 409 });
+            }
 
 
             const createdFile = await prisma.album.create({
                 data: {
                     key: file.key,
                     name: file.name,
-                    userId: userid,
+                    userId: userId,
                     url: file.url,
                 },
             })

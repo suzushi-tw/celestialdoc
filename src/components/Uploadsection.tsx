@@ -10,7 +10,6 @@ import { uploadToS3 } from '@/lib/s3'
 import { trpc } from '@/app/_trpc/client'
 import axios from 'axios'
 import { useUser } from '@clerk/nextjs';
-import { uploadToR2 } from '@/lib/r2'
 import { uploadToalbum } from '@/lib/album'
 import { Inboxsvg, Loadingmoonsvg } from '@/lib/icon'
 
@@ -81,7 +80,6 @@ function Uploadsection() {
                         const response = await axios.post("/api/uploadAlbum", {
                             file_key: data.file_key,
                             file_name: data.file_name,
-                            userid: user.id,
                         });
                     }
                     // startPolling({ key: data.file_key });
@@ -92,7 +90,6 @@ function Uploadsection() {
                         const response = await axios.post("/api/upload", {
                             file_key: data.file_key,
                             file_name: data.file_name,
-                            userid: user.id,
                         });
                     }
                     startPolling({ key: data.file_key });

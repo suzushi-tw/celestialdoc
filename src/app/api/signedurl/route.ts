@@ -1,4 +1,7 @@
 import { NextResponse, NextRequest } from "next/server";
+import { auth } from "@clerk/nextjs";
+import { rateLimit } from "@/lib/rateLimit";
+import { generateUploadKey, ALBUM_EXTENSIONS } from "@/lib/uploadKey";
 
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -27,9 +30,27 @@ export async function POST(req: Request, res: Response) {
 
     if (req.method === 'POST') {
 
+        const { userId } = auth();
+        if (!userId) {
+            return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+        }
+
+        if (!rateLimit(`sign:${userId}`, 120, 60 * 60 * 1000)) {
+            return NextResponse.json({ error: "too many requests" }, { status: 429 });
+        }
+
         const body = await req.json();
-        const { file_key, file_type } = body;
-        console.log(file_key);
+        const { file_type, file_size } = body;
+        // Bound the upload size: the signed URL only accepts exactly this many bytes.
+        const MAX_BYTES = 100 * 1024 * 1024;
+        if (typeof file_size !== "number" || !Number.isInteger(file_size) || file_size <= 0 || file_size > MAX_BYTES) {
+            return NextResponse.json({ error: "file too large or size missing (max 100 MB)" }, { status: 413 });
+        }
+        // The key is always generated here; any key sent by the client is ignored.
+        const file_key = generateUploadKey(userId, file_type, ALBUM_EXTENSIONS);
+        if (!file_key) {
+            return NextResponse.json({ error: "unsupported file type" }, { status: 400 });
+        }
 
         try {
 
@@ -40,13 +61,15 @@ export async function POST(req: Request, res: Response) {
             const s3command = new PutObjectCommand({
                 Bucket: process.env.S3_UPLOAD_BUCKET,
                 Key: file_key,
-                ContentType: file_type,  // This should be the MIME type of your file
+                ContentType: file_type,
+                ContentLength: file_size,  // This should be the MIME type of your file
             });
 
             const r2command = new PutObjectCommand({
                 Bucket: process.env.R2_BUCKET,
                 Key: file_key,
                 ContentType: file_type,
+                ContentLength: file_size,
             });
 
             let signedUrl;
@@ -59,7 +82,8 @@ export async function POST(req: Request, res: Response) {
             return NextResponse.json(
                 {
                     success: "file created successfully",
-                    signedUrl: signedUrl
+                    signedUrl: signedUrl,
+                    file_key: file_key
                 },
                 { status: 200 }
             );

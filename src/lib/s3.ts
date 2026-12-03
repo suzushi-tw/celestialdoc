@@ -2,11 +2,11 @@ import { PutObjectCommandOutput, S3 } from "@aws-sdk/client-s3";
 import { v4 as uuidv4 } from 'uuid';
 import axios from "axios";
 
-async function getSignedUploadUrl(file_key: string, file_type: string) {
+async function getSignedUploadUrl(file_type: string, file_size: number) {
 
     try {
-        const response = await axios.post('/api/S3signedurl', { file_key, file_type });
-        return response.data.signedUrl;
+        const response = await axios.post('/api/S3signedurl', { file_type, file_size });
+        return response.data as { signedUrl: string; file_key: string };
     } catch (error) {
         console.error('Error getting signed URL', error);
         throw error;
@@ -33,9 +33,7 @@ export async function uploadToS3(file: File): Promise<{ file_key: string; file_n
                 throw new Error('Unsupported file type: ' + file.type);
             }
 
-            const file_key = "uploads/" + uuidv4() + extension;
-
-            const signedUrl = await getSignedUploadUrl(file_key, file.type); // Ensure you await here
+            const { signedUrl, file_key } = await getSignedUploadUrl(file.type, file.size); // Ensure you await here
             console.log("uploading files")
 
 
