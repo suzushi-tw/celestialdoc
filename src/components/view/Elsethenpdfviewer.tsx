@@ -20,17 +20,9 @@ import { Fileloadingsvg } from "@/lib/icon"
 
 type File = {
     id: string;
-    hasPassword: boolean;
-    password: string;
-    isDownloadEnabled: boolean;
-    recipientEmail: string;
-    createdAt: Date;
-    updatedAt: Date;
-    url: string;
-    Key: string;
     name: string;
-    userId: string | null;
-    fileId: string | null;
+    hasPassword: boolean;
+    isDownloadEnabled: boolean;
 };
 
 const notifydownload = () => toast.success('Downloading files ...', {
@@ -59,10 +51,6 @@ export function Elsethenpdfviewer({ file }: { file: File }) {
     const [onpageload, setIsLoading] = useState(true); // Add loading state
 
     useEffect(() => {
-        const storedIsPasswordCorrect = sessionStorage.getItem('isPasswordCorrect');
-        if (storedIsPasswordCorrect) {
-            setIsPasswordCorrect(JSON.parse(storedIsPasswordCorrect));
-        }
         setIsLoading(false);
     }, []);
 
@@ -70,7 +58,6 @@ export function Elsethenpdfviewer({ file }: { file: File }) {
         event.preventDefault();
         setIsSubmitting(true);
         try {
-            console.log("fetching hashed")
             // Make an API call to your server to verify the password
             const response = await axios.post('/view/api/hashed', {
                 enteredPassword: enteredPassword,
@@ -83,7 +70,6 @@ export function Elsethenpdfviewer({ file }: { file: File }) {
                 return ;
                 // Optionally, proceed with the download or any other action
             } else if (!response.data.ispasswordcorrect) {
-                console.log("throwing error toast")
                 setPasswordError(true);
                 passworderror();
             }
@@ -100,8 +86,9 @@ export function Elsethenpdfviewer({ file }: { file: File }) {
         notifydownload();
         try {
 
-            const response = await axios.post('api/download', {
-                File_key: file.Key
+            const response = await axios.post('/view/api/download', {
+                shareId: file.id,
+                password: enteredPassword,
             })
             const presignedUrl = response.data.url; // Adjust this based on your actual response structure
 
@@ -157,10 +144,14 @@ export function Elsethenpdfviewer({ file }: { file: File }) {
                                     {isSubmitting ? <Fileloadingsvg /> : 'Submit Password'}
                                 </Button>
                             </form>
-                        ) : (
+                        ) : file.isDownloadEnabled ? (
                             <Button type="submit" onClick={handleDownload} className="w-full">
                                 Download
                             </Button>
+                        ) : (
+                            <p className="text-center text-sm text-muted-foreground">
+                                The sender has disabled downloads for this file.
+                            </p>
                         )}
                     </div>
                     <Link href="/">

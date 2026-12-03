@@ -55,17 +55,9 @@ interface PdfRendererProps {
 }
 type File = {
     id: string;
-    hasPassword: boolean;
-    password: string;
-    isDownloadEnabled: boolean;
-    recipientEmail: string;
-    createdAt: Date;
-    updatedAt: Date;
-    url: string;
-    Key: string;
     name: string;
-    userId: string | null;
-    fileId: string | null;
+    hasPassword: boolean;
+    isDownloadEnabled: boolean;
 };
 const notifydownload = () => toast.success('Downloading files ...', {
     duration: 2500
@@ -124,8 +116,9 @@ const Pdfview = ({ file }: { file: File }) => {
         notifydownload();
         try {
 
-            const response = await axios.post('api/download', {
-                File_key: file.Key
+            const response = await axios.post('/view/api/download', {
+                shareId: file.id,
+                password: enteredPassword,
             })
             const presignedUrl = response.data.url; // Adjust this based on your actual response structure
 
@@ -153,19 +146,27 @@ const Pdfview = ({ file }: { file: File }) => {
 
     const [onpageload, setIsLoading] = useState(true); // Add loading state
 
+    const [viewUrl, setViewUrl] = useState<string | null>(null);
+
     useEffect(() => {
-        const storedIsPasswordCorrect = sessionStorage.getItem('isPasswordCorrect');
-        if (storedIsPasswordCorrect) {
-            setIsPasswordCorrect(JSON.parse(storedIsPasswordCorrect));
-        }
         setIsLoading(false);
     }, []);
+
+    // The file URL is only issued by the server once the share (and password) check passes.
+    useEffect(() => {
+        if (file.hasPassword && !isPasswordCorrect) return;
+        let cancelled = false;
+        axios.post('/view/api/access', { shareId: file.id, password: enteredPassword })
+            .then((res) => { if (!cancelled) setViewUrl(res.data.url) })
+            .catch(() => { if (!cancelled) unexpectederror() });
+        return () => { cancelled = true };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPasswordCorrect, file.id, file.hasPassword]);
 
     const handlePasswordCheck = async (event: React.FormEvent) => {
         event.preventDefault();
         setIsSubmitting(true);
         try {
-            console.log("fetching hashed")
             // Make an API call to your server to verify the password
             const response = await axios.post('/view/api/hashed', {
                 enteredPassword: enteredPassword,
@@ -175,7 +176,6 @@ const Pdfview = ({ file }: { file: File }) => {
             if (response.data.ispasswordcorrect) {
                 setIsPasswordCorrect(true);
                 setPasswordError(false);
-                sessionStorage.setItem('isPasswordCorrect', JSON.stringify(true)); // Save to localStorage
                 // Optionally, proceed with the download or any other action
             } else if (!response.data.ispasswordcorrect) {
                 setPasswordError(true);
@@ -249,6 +249,14 @@ const Pdfview = ({ file }: { file: File }) => {
                 </div> */}
                 </CardContent>
             </Card>
+        )
+    }
+
+    if (!viewUrl) {
+        return (
+            <div className='flex items-center justify-center py-24'>
+                <Loader2 className='h-6 w-6 animate-spin' />
+            </div>
         )
     }
 
@@ -381,7 +389,7 @@ const Pdfview = ({ file }: { file: File }) => {
                         <RotateCwSquare className='h-4 w-4' />
                     </Button>
 
-                    <PdfFullscreen fileUrl={file.url} />
+                    <PdfFullscreen fileUrl={viewUrl ?? ''} />
                 </div>
             </div>
 
@@ -407,7 +415,7 @@ const Pdfview = ({ file }: { file: File }) => {
                             onLoadSuccess={({ numPages }) =>
                                 setNumPages(numPages)
                             }
-                            file={file.url}
+                            file={viewUrl}
                             className='max-h-full'>
                             {/* Modified: Dynamically render all pages based on numPages */}
                             <ScrollArea className='h-[calc(100vh-10rem)] '>

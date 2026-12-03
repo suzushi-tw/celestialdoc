@@ -1,38 +1,16 @@
-import bcrypt from 'bcrypt';
-import prisma from '@/lib/prisma';
+import { checkShare } from "@/lib/share";
 
-export async function POST(req: Request, res: Response) {
-    if (req.method === 'POST') {
-        const body = await req.json();
-        let { enteredPassword, fileId } = body;
-        console.log(enteredPassword + "" + fileId + "starting compare")
-        try {
-            const sent = await prisma.send.findFirst({
-                where: {
-                    id: fileId
-                }
-            })
-
-            if (!sent) {
-                return Response.json({ error: 'Missing  information' });
-            }
-
-            console.log("Hashed password from database:", sent.password);
-            const isMatch = await bcrypt.compare(enteredPassword, sent.password);
-            console.log("Comparison result:", isMatch);
-
-            if (isMatch) {
-                return Response.json({ ispasswordcorrect: true });
-            } else {
-                return Response.json({ ispasswordcorrect: false })
-            }
-
-
-
-        } catch (error) {
-            return Response.json({ error });
-        }
-    } else {
-        return Response.json({ error: 'Missing  information' });
+export async function POST(req: Request) {
+    let body: any;
+    try {
+        body = await req.json();
+    } catch {
+        return Response.json({ error: "bad request" }, { status: 400 });
     }
+    const { enteredPassword, fileId } = body ?? {};
+    const result = await checkShare(req, fileId, enteredPassword);
+    if (result.ok) return Response.json({ ispasswordcorrect: true });
+    if (result.status === 429) return Response.json({ error: "too many attempts" }, { status: 429 });
+    if (result.status === 404) return Response.json({ error: "not found" }, { status: 404 });
+    return Response.json({ ispasswordcorrect: false });
 }

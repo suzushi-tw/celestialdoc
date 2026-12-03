@@ -38,7 +38,15 @@ const Page = async ({ params }: PageProps) => {
         );
     }
 
-    if (file.name.endsWith('.pptx') || file.name.endsWith('.pptx') || file.name.endsWith('.doc') || file.name.endsWith('.docx')) {
+    // Never send the password hash, S3 key, file URL or recipient email to the browser.
+    const share = {
+        id: file.id,
+        name: file.name,
+        hasPassword: file.hasPassword,
+        isDownloadEnabled: file.isDownloadEnabled,
+    }
+
+    if (file.name.endsWith('.pptx') || file.name.endsWith('.ppt') || file.name.endsWith('.doc') || file.name.endsWith('.docx')) {
         return (
             <div className='flex-1 justify-between flex flex-col max-h-screen min-h-full overflow-hidden'>
                 <div className='mx-auto w-full mt-8 max-w-7xl grow lg:flex xl:px-2 max-h-3xl'>
@@ -46,7 +54,7 @@ const Page = async ({ params }: PageProps) => {
                     <div className='flex-1 xl:flex'>
                         <div className='flex items-center justify-center px-4 py-6 sm:px-6 lg:pl-8 xl:flex-1 xl:pl-6'>
                             {/* Main area */}
-                            <Elsethenpdfviewer file={file} />
+                            <Elsethenpdfviewer file={share} />
                         </div>
                     </div>
 
@@ -65,7 +73,7 @@ const Page = async ({ params }: PageProps) => {
                 <div className='flex-1 xl:flex'>
                     <div className='px-4 py-6 sm:px-6 lg:pl-8 xl:flex-1 xl:pl-6'>
                         {/* Main area */}
-                        <Pdfview file={file} />
+                        <Pdfview file={share} />
                     </div>
                 </div>
 
