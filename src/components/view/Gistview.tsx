@@ -21,6 +21,15 @@ interface Gistviewprop {
     text: string
 }
 
+// Use a fence longer than any backtick run in the text, so shared text can't close the
+// code block early and have the rest rendered as arbitrary markdown.
+function toCodeBlock(language: string, text: string) {
+    const safeLanguage = /^[A-Za-z0-9_+#.\-]{0,30}$/.test(language) ? language : ""
+    const longestRun = (text.match(/`+/g) || []).reduce((max, run) => Math.max(max, run.length), 0)
+    const fence = "`".repeat(Math.max(3, longestRun + 1))
+    return `${fence}${safeLanguage}\n${text}\n${fence}`
+}
+
 export function Gistview({ filename, filelanguage, text }: Gistviewprop) {
     return (
         <Card className="mx-auto max-w-5xl w-full">
@@ -37,7 +46,7 @@ export function Gistview({ filename, filelanguage, text }: Gistviewprop) {
                     {/* <Label htmlFor="message">Preview</Label> */}
                     {/* <StoryBook levaStore={store}> */}
                     <ScrollArea className="h-[calc(100vh-3.5rem-15rem)]">
-                        <Markdown >{`\`\`\`${filelanguage}\n${text}\n\`\`\``}</Markdown>
+                        <Markdown>{toCodeBlock(filelanguage, text)}</Markdown>
                     </ScrollArea>
 
                     {/* </StoryBook> */}

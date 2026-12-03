@@ -198,8 +198,7 @@ export const appRouter = router({
 
       await prisma.file.delete({
         where: {
-          id: input.id,
-          key: input.key,
+          id: file.id,
         },
       })
 
@@ -214,7 +213,7 @@ export const appRouter = router({
       try {
         const deleteParams = {
           Bucket: process.env.S3_UPLOAD_BUCKET,
-          Key: input.key,
+          Key: file.key,
         };
 
         await client.send(new DeleteObjectCommand(deleteParams));
@@ -245,8 +244,7 @@ export const appRouter = router({
 
       await prisma.album.delete({
         where: {
-          id: input.id,
-          key: input.key,
+          id: file.id,
         },
       })
 
@@ -272,13 +270,13 @@ export const appRouter = router({
         if (process.env.R2_S3_ENDPOINT) {
           const deleteParams = {
             Bucket: process.env.R2_BUCKET,
-            Key: input.key,
+            Key: file.key,
           }
           await R2client.send(new DeleteObjectCommand(deleteParams))
         } else {
           const deleteParams = {
             Bucket: process.env.S3_UPLOAD_BUCKET,
-            Key: input.key,
+            Key: file.key,
           };
 
           await S3client.send(new DeleteObjectCommand(deleteParams));
